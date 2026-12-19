@@ -21,6 +21,25 @@
   const styleIndex = {};
   D.styleGroups.forEach((gr) => gr.items.forEach((s) => { styleIndex[s.id] = s; }));
 
+  // estilo interno (não aparece na lista da interface): peça gráfica inferida por cartaz, convite, panfleto…
+  styleIndex['design-grafico'] = {
+    id: 'design-grafico', label: 'Design gráfico',
+    tecnica: 'design gráfico de uma peça visual com hierarquia clara e composição equilibrada',
+    tv: 'animação gráfica de uma peça visual com hierarquia clara e composição equilibrada',
+    acab: 'tipografia legível, grid organizado, cores chapadas e bom contraste'
+  };
+  styleIndex['design-grafico-st'] = Object.assign({}, styleIndex['design-grafico'], { id: 'design-grafico-st', acab: 'grid organizado, cores chapadas e bom contraste' });
+  DEN.styles['design-grafico-st'] = {
+    tecnica: 'a graphic design piece with a clear hierarchy and balanced composition',
+    tv: 'a motion-graphics piece with a clear hierarchy and balanced composition',
+    acab: 'an organized grid, flat colors and good contrast'
+  };
+  DEN.styles['design-grafico'] = {
+    tecnica: 'a graphic design piece with a clear hierarchy and balanced composition',
+    tv: 'a motion-graphics piece with a clear hierarchy and balanced composition',
+    acab: 'legible typography, an organized grid, flat colors and good contrast'
+  };
+
   const PROFILES = [
     { id: 'equilibrada', label: 'Equilibrada' },
     { id: 'detalhe', label: 'Detalhe e proximidade' },
@@ -143,7 +162,8 @@
   const EN_NEG = [
     [/\b(?:without|no)\s+(?:any\s+)?(?:people|humans?|persons?|crowds?|characters?)\b/g, 'sem pessoas'],
     [/\b(?:without|no)\s+(?:any\s+)?(?:animals?|pets?)\b/g, 'sem animais'],
-    [/\b(?:without|no)\s+(?:any\s+)?(?:text|letters|words|captions?|writing)\b/g, 'sem texto']
+        [/\b(?:without|no)\s+(?:any\s+)?(?:text|letters|words|captions?|writing)\b/g, 'sem texto'],
+    [/\b(?:without|no)\s+(?:any\s+)?(?:candles?|torch(?:es)?|lanterns?|campfire|fireplace)\b/g, 'sem vela']
   ];
   const EN_HINTS = [
     [/\b(?:night|nighttime|midnight|moonlit|moon)\b/, 'noite'],
@@ -186,7 +206,14 @@
     [/\bcyberpunk\b/, 'cyberpunk'], [/\b(?:chibi|kawaii)\b/, 'chibi'], [/\bcartoon\b/, 'cartoon'], [/\bsticker\b/, 'sticker'],
     [/\bsurreal\w*\b/, 'surreal'], [/\b(?:oil painting|acrylic|painting)\b/, 'pintura'], [/\b(?:3d|3-d|rendered)\b/, '3d'],
     [/\b(?:flat|vector)\b/, 'flat'], [/\b(?:illustration|drawing)\b/, 'ilustracao'], [/\b(?:retro|vintage|analog)\b/, 'retro'],
-    [/\b(?:photorealistic|hyper-?realistic)\b/, 'fotorrealista'], [/\b(?:cinematic|film|movie)\b/, 'cinema']
+    [/\b(?:photorealistic|hyper-?realistic)\b/, 'fotorrealista'], [/\b(?:cinematic|film|movie)\b/, 'cinema'],
+    // fontes de luz e peças gráficas (v3.1)
+    [/\bovens?\b/, 'forno'], [/\bcandles?\b/, 'vela'], [/\b(?:campfire|bonfire)\b/, 'fogueira'], [/\bfireplace\b/, 'lareira'],
+    [/\blanterns?\b/, 'lampiao'], [/\b(?:lamp|table lamp|bedside lamp)\b/, 'abajur'], [/\blighthouse\b/, 'farol'], [/\btorch(?:es)?\b/, 'tocha'],
+    [/\bchandelier\b/, 'lustre'], [/\bembers?\b/, 'brasa'],
+    [/\b(?:poster|flyer|leaflet|brochure|billboard)s?\b/, 'cartaz'], [/\binvitations?\b/, 'convite'], [/\bbanners?\b/, 'banner'],
+    [/\b(?:chess|checkers|chessboard)\b/, 'xadrez'], [/\b(?:photo|photograph|photography)\b/, 'foto'],
+    [/\b(?:glued|stuck|taped|pinned|hanging) on the wall\b|\bon the wall\b/, 'na parede']
   ];
   function enHints(text) {
     let s = fold(text).replace(/[’]/g, "'");
@@ -201,15 +228,148 @@
   // trechos negados ("sem pessoas", "nenhum carro", "não há ninguém") não contam como presença
   const NEG_RE = /\b(?:sem|nenhum[ao]?s?|nao (?:ha|tem|existe|aparece|aparecem)|vazi[oa]s? de|livre de|ausencia de|nada de|evit\w+)\s+(?:(?:de|da|do|dos|das|um|uma|qualquer|nenhum[ao]?s?)\s+)*[\w'-]+(?:(?:\s*,\s*|\s+)(?:nem|ou)\s+(?:(?:de|da|do|um|uma)\s+)?[\w'-]+)*/g;
 
+  /* ----- assunto principal: o «núcleo» do pedido (v3.1) -----
+     Só o núcleo comanda textura, descrição, enquadramento, paleta e clima; elementos
+     secundários (xícara num cartaz, caixa ao lado de uma bicicleta) ficam só no texto da ideia. */
+  const PREP_SPLIT = /\s+(?:em|no|na|nos|nas|num|numa|de|do|da|dos|das|com|sobre|sob|para|ao|por|pelo|pela|usando|segurando|vestindo|in|on|at|of|with|for|wearing|holding|against|beside|near|under|over|next to|leaning|from)\s+/;
+  const GENERIC_LEAD = /^(?:uma?\s+|uns\s+|umas\s+)?(?:foto|fotos|fotografia|imagem|imagens|desenho|ilustracao|cena|vista|video|pintura|render|picture|photo|image|drawing|illustration|scene)\s+(?:de|do|da|dos|das|of)\s+/;
+  const CONTAINER_RE = /\b(?:caixas?|cestas?|cestos?|potes?|tigelas?|bandejas?|sacos?|sacolas?|pacotes?|vasos?|jarras?|buques?|ramos?|pilhas?|montes?|conjuntos?|grupos?|colecoes|colecao|pares?|fileiras?|porcoes|porcao|fatias?|pedacos?|copos?|tacas?|xicaras?|canecas?|panelas?|travessas?|box|boxes|basket|baskets|bowl|bowls|pile|stack|bunch|bouquet|plate|jar|pot)\b/;
+  const R_COMIDA = /\b(comida|cafe|espresso|prato|bolo|pizza|hamburguer|sorvete|fruta\w*|sobremesa|bebida|latte|xicara|doce\w*|leite|pao|salada|sanduiche|lanche|chocolate)\b/;
+  const R_COMIDA_EN = /\b(?:fruits?|coffee|espresso|food|cake|pizza|burger|dessert|drink|latte|bread|salad|sandwich|chocolate)\b/;
+  const R_PRODUTO = /\b(produto\w*|frasco\w*|embalagem|embalagens|perfume\w*|garrafa\w*|tenis|sapato\w*|relogio\w*|celular|smartphone|notebook|fone\w*|bolsa\w*|cosmetic\w*|batom|caixa|lata|mochila\w*|camiseta\w*|jaqueta\w*|tablet)\b/;
+  const R_FIGURA = /\b(princesa|rei|rainha|monge|soldado\w*|guerreir\w*|noiv[oa]\w*|bruxo|mago)\b/;
+  const R_PESSOA = /\b(pessoa\w*|homem|homens|mulher\w*|barista|jovens?|idos[oa]\w*|casal|garot[oa]s?|rapaz|moca|chef|atleta|medic[oa]|professor\w*|familia\w*|dancarin\w*|artista|motociclista|ciclista|senhora\w*|senhor\w*|astronauta\w*|vov[oa]|avo|avos|bailarin\w*|cantor\w*|musico\w*|pescador\w*|fazendeir\w*|garcom|cozinheir\w*|vendedor\w*|estudante\w*|aluno\w*|viajante\w*|turista\w*|surfista\w*|jogador\w*|mae|pai|irmao|irma|amigos?|amigas?|policial|bombeiro\w*|pilot[oa]\w*|padeir[oa]\w*|escritor\w*|leitor\w*|pintor\w*|agricultor\w*|carteir[oa]\w*|enfermeir[oa]\w*|dentista\w*|advogad[oa]\w*|engenheir[oa]\w*|cientista\w*|arquitet[oa]\w*|motorista\w*|marinheiro\w*|ferreiro\w*|costureir[oa]\w*|barbeiro\w*|jardineiro\w*)\b/;
+  const R_ANIMAL = /\b(cachorr\w*|cao|caes|cadela|filhotes?|gat[oa]s?|passaro\w*|cavalo\w*|animal|animais|coelho\w*|raposa|leao|lobo|urso\w*|golden|salsicha|peixe\w*|borboleta\w*|pinguim\w*)\b/;
+  const R_CRIANCA = /\b(crianc\w*|menin[oa]s?|bebe\w*)\b/;
+  const R_LOGO = /\b(logo\w*|icone\w*|marca|simbolo|identidade visual|emblema|mascote)\b/;
+  const R_TEC = /\b(ciberseguranc\w*|tecnolog\w*|digital|dados|escudo digital|robo\w*|futurist\w*|hacker|codigo|inteligencia artificial)\b/;
+  const R_PAIS = /\b(paisagem|montanh\w*|vale|floresta|praia|lago|cachoeira|horizonte|deserto|campo|serra|picos?|sobrevoo)\b/;
+  const R_CIDADE = /\b(cidade|rua|ruas|predio\w*|arquitetura|casa|vila|maquete|skyline|avenida)\b/;
+  // objetos concretos que podem ser o assunto de um pedido
+  const R_OBJ = /\b(cabins?|cottages?|houses?|huts?|tents?|benches|bench|louca|porcelana|tatuagem|tatuagens|tattoo|estante\w*|quadro\w*|caneca\w*|copo|copos|armario\w*|prateleira\w*|mala|malas|chapeu\w*|vitrine\w*|fachada\w*|mapa\w*|toalha\w*|guarda-sol|shelf|bookshelf|mugs?|suitcase|wardrobe|hats?|bicycles?|bikes?|cars?|boats?|ships?|chairs?|sofas?|beds?|bedrooms?|bicicleta\w*|moto|motos|carro\w*|barco\w*|navio\w*|aviao|avioes|trem|trens|nave\w*|castelo\w*|ponte\w*|cadeira\w*|sofa\w*|cama|camas|janela\w*|porta|portas|livro\w*|guitarra\w*|violao|piano|violino|bola|bolas|balao|baloes|bandeira\w*|guarda-chuva\w*|tabuleiro\w*|estatua\w*|bonec[oa]\w*|brinquedo\w*|escultura\w*|moinho\w*|farol|tenda\w*|barraca\w*|trator\w*|patinete|skate|helicoptero\w*|foguete\w*|quarto\w*|cozinha|escritorio|banheiro|mesa|mesas|lampada\w*|abajur|vela|velas|tijolo\w*|escada\w*|cabana\w*|torre|torres|templo\w*|igreja\w*)\b/;
+  const R_PECA = /\b(cartaz|cartazes|poster\w*|convite\w*|panfleto\w*|flyer\w*|banner\w*|folheto\w*|cardapio\w*|certificado\w*|ingresso\w*|cartao de (?:visita|aniversario|natal)|save the date|brochure|leaflet|invitation\w*|billboard|cartaocomemorativo)\b/;
+  // peça fotografada (cartaz colado no muro, «foto de um cartaz») continua sendo foto
+  const R_PECA_FOTO = /\b(?:foto|fotos|fotografia|fotografica|fotorreal\w*|photo|photograph\w*|colad[oa]s?|pendurad[oa]s?|afixad[oa]s?|preso|presa|fixad[oa]s?|grudad[oa]s?|pregad[oa]s?|stuck|glued|hanging|taped|pinned|nailed)\b|\b(?:na|no|nas|nos|numa|num|em uma|em um|sobre a|sobre o|pela|pelo) (?:parede|muro|poste|vitrine|porta|janela|rua|ruas|banca|mural|quadro)\b|\bon (?:the|a) (?:wall|street|pole|door)\b|\bin (?:the|a) window\b/;
+  const R_JOGO = /\b(xadrez|damas|baralho|tabuleiro|truco|poker|cartas|chess|checkers)\b/;
+  const R_JOGO_PECA = /\b(rei|rainha|dama|valete|bispo|cavalo|cavalos|peao|peoes|torre|torres|coringa|king|queen|knight|bishop|pawn|rook)\b/g;
+  // «rosa chocolate», «tom de café», «cor de bebê»: nome de cor, não comida nem criança
+  const COLOR_HEAD = '(?:cor|cores|tom|tons|tonalidade|tonalidades|vermelh\\w+|azul|azuis|verde\\w*|amarel\\w+|laranja\\w*|roxo\\w*|rosa|preto\\w*|branco\\w*|cinza\\w*|marrom|dourad\\w+|prateado\\w*|violeta|turquesa|bege)';
+  const COLOR_NOUN_RE = new RegExp('\\b(' + COLOR_HEAD + ')(\\s+(?:(?:de|do|da)\\s+)?)(chocolate|cafe|leite|bebe|creme|caramelo|mel|pao|doce|baunilha|morango|cereja|uva|vinho|menta|limao|abobora|ferrugem)\\b', 'g');
+  // fontes de luz citadas no pedido
+  const FONTES = [
+    ['forno', /\bfornos?\b/], ['vela', /\bvelas?\b/], ['fogueira', /\bfogueir\w+\b/], ['lareira', /\blareir\w+\b/],
+    ['lampiao', /\b(?:lampia\w+|lamparin\w+)\b/], ['lanterna', /\blanterna\w*\b/], ['tocha', /\btocha\w*\b/],
+    ['abajur', /\b(?:abajur\w*|luminaria\w*)\b/], ['lustre', /\b(?:lustre\w*|candelabro\w*)\b/],
+    ['farol', /\b(?:farol|farois|faroes)\b/], ['brasa', /\b(?:brasas?|braseiro\w*)\b/]
+  ];
+  const VELA_BARCO = /\b(barco\w*|veleiro\w*|iate\w*|navegar|navegando|regata\w*|catamara\w*|velej\w*|navio\w*|saveiro\w*)\b/;
+  const FAROL_VEICULO = /\b(carro\w*|moto|motos|caminhao|caminhoes|bicicleta\w*|onibus|automovel|veiculo\w*|trem|trens)\b/;
+
+  // ----- rodada R1 da v3.1 -----
+  // aparelho de micro-ondas não é forno de luz nem praia («micro-ondas» casava com «ondas»)
+  const MICRO_RE = /\b(?:forno\s+(?:de\s+)?)?micro\s*-?\s*ondas?\b|\bmicrowave(?:\s+oven)?\b/g;
+  const CARTAO_RE = /\b(?:cartao|cartoes)\s+(?:de|do|da|para)\s+(?=natal|aniversario|pascoa|agradecimento|boas festas|felicitacoes|ano novo|dia das? (?:maes?|pais?|namorados)|parabens|casamento|obrigado)|\b(?:christmas|birthday|greeting|thank you|easter|holiday|wedding|valentine'?s?|new year)\s+cards?\b/g;
+  const detClean = (s) => s.replace(MICRO_RE, ' eletrodomestico ').replace(CARTAO_RE, (m) => ' cartaocomemorativo ' + (/\bcards?\b/.test(m) ? m.replace(/\s*cards?$/, '') : '') + ' ');
+  // conteúdo de um objeto (estampa, desenho, mapa, quadro, livro sobre…) não define cena, textura nem clima
+  const CE = '(?=\\s+(?:em|no|na|nos|nas|num|numa|sobre|sob|para|ao|por|pelo|pela|com|e|in|on|at|with|for|and)\\s|\\s*[,.;:]|\\s*$)';
+  const CX = '(?:uma?\\s+|an?\\s+|the\\s+|o\\s+|a\\s+|os\\s+|as\\s+)?[a-z0-9-]+(?:\\s+(?!(?:em|no|na|nos|nas|num|numa|sobre|sob|para|ao|por|pelo|pela|com|e|in|on|at|with|for|and)\\s)[a-z0-9-]+){0,3}?' + CE;
+  const CONTENT_RES = [
+    new RegExp('\\b(?:com|tendo|having|with|featuring|exibindo|mostrando|estampad[oa]s?\\s+com)\\s+(?:uma?\\s+|an?\\s+)?(desenhos?|estampas?|mapas?|fotos?|fotografias?|imagens?|pinturas?|ilustracoes|ilustracao|gravuras?|quadros?|adesivos?|bordados?|prints?|tatuagem|tatuagens|silhuetas?|padroes|padrao|logos?|drawings?|patterns?|pictures?|maps?|photos?|images?|paintings?|illustrations?|stickers?|embroider(?:y|ies)|tattoos?|portraits?|graphics?|designs?)\\s+(?:de|do|da|dos|das|of)\\s+' + CX, 'g'),
+    new RegExp('\\b(quadros?|molduras?|porta-retratos?|mapas?|maps?|framed pictures?|picture frames?|framed prints?)(?:\\s+(?:antig[oa]s?|velh[oa]s?|grande|pequen[oa]|colorid[oa]|rustic[oa]|old|vintage|ancient|large|small|antique))?\\s+(?:de|do|da|dos|das|of)\\s+' + CX, 'g'),
+    new RegExp('\\b(livros?|revistas?|documentarios?|filmes?|aulas?|cursos?|manuais?|guias?|books?|magazines?|documentar(?:y|ies)|movies?|films?|guides?)\\s+(?:sobre|about)\\s+' + CX, 'g'),
+    new RegExp('\\b(cadeiras?|toalhas?|guarda-sois?|sombrinhas?|bolas?|barracas?|mochilas?|chinelos?|sandalias?|chairs?|towels?|umbrellas?)\\s+(?:de|do|da|of)\\s+(?:praia|campo|montanha|piscina|cidade|camping|beach|mountain|pool)\\b', 'g')
+  ];
+  // «X estampado/desenhado/bordado/pintado», «tatuagem de X»: conteúdo do objeto; prato decorado não é comida
+  const CONTENT_POST = /\b(?:com|with)\s+(?:uma?\s+|an?\s+)?(?:[a-z0-9-]+\s+){1,3}?(?:estampad|desenhad|bordad|pintad|gravad|tatuad|printed|embroidered|drawn|painted|stamped)[oa]?s?\b/g;
+  const TATU_RE = new RegExp('\\b(tatuagem|tatuagens|tattoos?)\\s+(?:de|do|da|dos|das|of)\\s+' + CX, 'g');
+  const LOUCA_RE = /\b(?:pratos?|tigelas?|travessas?|pires|plates?|bowls?|dishes)\s+(?:com|with)\s+(?:uma?\s+|an?\s+)?(?:desenhos?|estampas?|pinturas?|ilustracoes|ilustracao|drawings?|patterns?|prints?|designs?|paintings?)(?:\s+(?:de|do|da|dos|das|of)\s+(?:uma?\s+|an?\s+|the\s+|o\s+|a\s+)?[a-z0-9-]+(?:\s+(?!(?:em|no|na|nos|nas|num|numa|sobre|sob|para|ao|por|pelo|pela|com|e|in|on|at|with|for|and)\s)[a-z0-9-]+){0,2}?(?=\s+(?:em|no|na|nos|nas|num|numa|sobre|sob|para|ao|por|pelo|pela|com|e|in|on|at|with|for|and)\s|\s*[,.;:]|\s*$))?\b/g;
+  const stripContent = (s) => {
+    let o = s.replace(LOUCA_RE, ' louca decorada ').replace(TATU_RE, (m, a) => a).replace(CONTENT_POST, ' ');
+    CONTENT_RES.forEach((re, i) => { o = o.replace(re, (m, a) => (i === 0 ? ' com ' + a : a)); });
+    return o;
+  };
+  // fonte de luz apagada, desligada ou vazia não ilumina; cada fonte é avaliada em separado
+  const FONTE_ALIAS = {
+    forno: 'fornos?|ovens?', vela: 'velas?|candles?', fogueira: 'fogueir\\w+|campfires?|bonfires?', lareira: 'lareir\\w+|fireplaces?',
+    lampiao: 'lampia\\w+|lamparin\\w+|lanterns?', lanterna: 'lanterna\\w*|lanterns?|flashlights?', tocha: 'tocha\\w*|torch(?:es)?',
+    abajur: 'abajur\\w*|luminaria\\w*|lamps?|lampshades?', lustre: 'lustre\\w*|candelabro\\w*|chandeliers?', farol: 'farol|farois|faroes|lighthouses?|headlights?',
+    brasa: 'brasas?|braseiro\\w*|embers?'
+  };
+  const FONTE_ALL = Object.keys(FONTE_ALIAS).map((k) => FONTE_ALIAS[k]).join('|');
+  const UNLIT = 'apagad[oa]s?|desligad[oa]s?|extint[oa]s?|queimad[oa]s?|fri[oa]s?|vazi[oa]s?|quebrad[oa]s?|unlit|off|extinguished|nao acesa?s?|nao esta acesa?|sem acender|sem pilha|sem energia|sem luz|turned off|switched off|shut off|burnt out|burned out|blown out|cold|empty|dead|sem fogo|sem chama|sem chamas|desativad[oa]s?|inativ[oa]s?|inoperante|(?:acabou|acabaram|acabam) de se apagar|se apagou|se apagaram|se apagar|not lit|not burning|not on|without (?:a )?(?:fire|flames?)|out of (?:fuel|battery)|deactivated|inactive|disabled|switched-off|turned-off';
+  const MID = '(?:,?\\s+(?!(?:e|uma?|com|and|a|an|the|ou|mas|but|with|que|em|no|na)\\b|(?:' + FONTE_ALL + ')\\b)[a-z-]+){0,3}';
+  const fonteApagada = (id, raw) => {
+    const A = FONTE_ALIAS[id];
+    if (!A) return false;
+    const after = new RegExp('\\b(?:' + A + ')\\b' + MID + '(?:\\s+(?:que|that|which))?,?\\s+(?:ainda\\s+|ja\\s+|is\\s+|are\\s+|was\\s+|has been\\s+|have been\\s+|esta\\s+|estao\\s+|foi\\s+|ficou\\s+)?(?:' + UNLIT + ')\\b');
+    const before = new RegExp('\\b(?:unlit|extinguished|apagad[oa]s?|desligad[oa]s?|nenhum[a]?|cold|dead|empty|broken|quebrad[oa]s?|burnt[- ]out|burned[- ]out|desativad[oa]s?|inativ[oa]s?|deactivated|inactive|disabled)\\s+(?:[a-z-]+\\s+)?(?:' + A + ')\\b');
+    return after.test(raw) || before.test(raw);
+  };
+  // tema da peça gráfica: clima e luz acompanham o tema, nunca o contradizem
+  const TEMAS = [
+    ['terror', /\b(terror|horror|assombrad\w*|sombri[oa]s?|macabr\w*|halloween|suspense|assustador\w*|fantasma\w*|sinistr\w*|creepy|scary|spooky|haunted|thriller|noir)\b/],
+    ['natal', /\b(natal|natalin\w*|christmas|papai noel|xmas)\b/],
+    ['junina', /\b(festa junina|sao joao|arraial|quadrilha|junina|junino)\b/],
+    ['infantil', /\b(infantil|infantis|kids?|children|para crianc\w+)\b/],
+    ['luxo', /\b(luxo|luxuos\w*|premium|elegante\w*|sofisticad\w*|joalheria|gala|luxury|elegant)\b/]
+  ];
+  // frases entre aspas: duplas, curvas, «», e simples (sem confundir com apóstrofo de «d'água» e «D'Arc»)
+  function quoteSpans(s) {
+    const spans = [];
+    const dre = /"([^"\n]{1,120})"|\u201c([^\u201d\n]{1,120})\u201d|\u00ab([^\u00bb\n]{1,120})\u00bb/g;
+    let m;
+    while ((m = dre.exec(s))) spans.push({ start: m.index, end: m.index + m[0].length, text: (m[1] || m[2] || m[3] || '').trim(), single: false });
+    const sre = /(^|[\s(\[:,])(['\u2018])([^\n]{1,120}?\S)['\u2019](?=$|[\s.,;:!?)\]])/g;
+    while ((m = sre.exec(s))) {
+      const start = m.index + m[1].length, end = m.index + m[0].length;
+      if (spans.some((x) => start < x.end && end > x.start)) continue;
+      spans.push({ start, end, text: m[3].trim(), single: true });
+      sre.lastIndex = end - 1;
+    }
+    return spans.filter((x) => x.text).sort((a, b) => a.start - b.start);
+  }
+
   function detectContext(text0, core) {
-    const text = withHints(text0);
+    let t0 = fold(text0);
+    if (R_JOGO.test(t0)) t0 = t0.replace(R_JOGO_PECA, ' ');
+    t0 = stripContent(detClean(t0));
+    const text = withHints(t0);
     const f0 = fold(text);
     const negs = [];
-    const f = f0.replace(NEG_RE, (m) => { negs.push(m); return ' '; });
+    let f = f0.replace(NEG_RE, (m) => { negs.push(m); return ' '; });
     const nt = negs.join(' ');
-    const head = fold(core || text).replace(NEG_RE, ' ').split(/\s+(?:em|no|na|nos|nas|de|do|da|dos|das|com|sobre|para|ao|por|usando|segurando|vestindo|in|on|at|of|with|for|wearing|holding)\s+/)[0];
-    const t = (re) => re.test(f);
     const ctx = {};
+    // nomes de cor que parecem comida/criança («rosa chocolate») e peças de jogo («rei de xadrez»)
+    let corNome = false;
+    f = f.replace(COLOR_NOUN_RE, (m, a, b) => { corNome = true; return a + ' '; });
+    const jogo = R_JOGO.test(f);
+    if (jogo) f = f.replace(R_JOGO_PECA, ' ');
+    // núcleo: texto sem negações, sem «foto de», até a primeira preposição; recipientes («caixa de frutas») levam o conteúdo
+    const enHeadHints = (s) => (looksEnglish(core || text0) ? s + ' ' + enHints(s) : s);
+    let hsrc = stripContent(detClean(fold(core || text))).replace(NEG_RE, ' ').replace(COLOR_NOUN_RE, (m, a) => a + ' ').replace(GENERIC_LEAD, '');
+    if (jogo) hsrc = hsrc.replace(R_JOGO_PECA, ' ');
+    let head = hsrc.split(PREP_SPLIT)[0];
+    let contents = '';
+    if (CONTAINER_RE.test(head)) {
+      const rest = hsrc.slice(head.length);
+      const m = /^\s+(?:de|do|da|dos|das|of)\s+(.+?)(?=\s+(?:em|no|na|nos|nas|num|numa|de|do|da|dos|das|com|sobre|sob|para|ao|por|pelo|pela|in|on|at|of|with|for)\s+|$)/.exec(rest);
+      if (m) contents = m[1];
+    }
+    head = enHeadHints(head);
+    contents = contents ? enHeadHints(contents) : '';
+    const contCat = !!contents && (R_COMIDA.test(contents) || R_COMIDA_EN.test(contents) || R_PESSOA.test(contents) || R_ANIMAL.test(contents) || /\b(?:flor\w*|planta\w*|folha\w*|livro\w*|brinquedo\w*)\b/.test(contents));
+    const headFull = head + ' ' + contents;
+    // quando o conteúdo tem categoria própria, o recipiente não vira «produto»
+    const headProd = contCat ? headFull.replace(CONTAINER_RE, ' ') : headFull;
+    const t = (re) => re.test(f);
+    const hz = (re) => re.test(headFull);
+    const pecaHit = hz(R_PECA);
+    ctx.peca = pecaHit && !R_PECA_FOTO.test(f);
+    ctx.pecaFoto = pecaHit && !ctx.peca;
+    const headKnown = hz(R_COMIDA) || R_COMIDA_EN.test(headFull) || R_PRODUTO.test(headProd) || hz(R_PESSOA) || hz(R_FIGURA)
+      || hz(R_ANIMAL) || hz(R_CRIANCA) || hz(R_LOGO) || hz(R_TEC) || hz(R_PAIS) || hz(R_CIDADE) || hz(R_OBJ) || hz(/\b(retrato|selfie|rosto|headshot)\b/);
+    ctx.headKnown = headKnown;
+    ctx.paisagemNucleo = !headKnown || hz(R_PAIS) || hz(/\b(vista|panorama|cenario|paisagem)\b/);
     ctx.noite = t(/\b(noite|noturn\w*|madrugada|luar|lua cheia)\b/);
     ctx.amanhecer = t(/\b(amanhecer|nascer do sol|aurora|alvorada)\b/);
     ctx.tarde = t(/\b(fim de tarde|por do sol|entardecer|hora dourada|crepusculo)\b/);
@@ -225,34 +385,69 @@
     const estudio = t(/\b(estudio|fundo liso|fundo branco|fundo neutro|fundo preto|fundo infinito)\b/);
     const interno = t(/\b(sala|cafeteria|cozinha|quarto|escritorio|interno|pet shop|loja|restaurante|biblioteca|consultorio|banheiro|academia|oficina|laboratorio|padaria)\b/);
     ctx.ambiente = estudio ? 'estudio' : interno ? 'interno' : natural ? 'natural' : urbano ? 'urbano' : null;
+    if (ctx.ambiente === 'interno' && /\b(fachada\w*|vitrine\w*|exterior|letreiro\w*)\b/.test(head)) ctx.ambiente = 'urbano';
     ctx.praia = t(/\b(praia|mar|oceano|litoral|ondas?|areia)\b/);
     ctx.aereo = t(/\b(drone|sobrevoo|aere\w+|vista de cima)\b/);
     ctx.repouso = t(/\b(dorm\w+|descans\w+|cochil\w+|deitad\w+|sesta|ronc\w+)\b/);
-    ctx.crianca = t(/\b(crianc\w*|menin[oa]s?|bebe\w*)\b/);
-    ctx.animal = t(/\b(cachorr\w*|cao|caes|cadela|filhotes?|gat[oa]s?|passaro\w*|cavalo\w*|animal|animais|coelho\w*|raposa|leao|lobo|urso\w*|golden|salsicha|peixe\w*|borboleta\w*|pinguim\w*)\b/);
-    ctx.pessoa = t(/\b(pessoa\w*|homem|homens|mulher\w*|barista|jovens?|idos[oa]\w*|casal|garot[oa]s?|rapaz|moca|chef|atleta|medic[oa]|professor\w*|familia\w*|dancarin\w*|artista|motociclista|ciclista|senhora\w*|senhor\w*|astronauta\w*|vov[oa]|avo|avos|bailarin\w*|cantor\w*|musico\w*|soldado\w*|guerreir\w*|princesa|rei|rainha|monge|pescador\w*|fazendeir\w*|garcom|cozinheir\w*|vendedor\w*|estudante\w*|aluno\w*|viajante\w*|turista\w*|noiv[oa]\w*|bruxo|mago|surfista\w*|jogador\w*|mae|pai|irmao|irma|amigos?|amigas?|policial|bombeiro\w*|pilot[oa]\w*)\b/)
+    ctx.crianca = t(R_CRIANCA);
+    ctx.animal = t(R_ANIMAL);
+    // personagens («rei», «noiva») só contam como pessoa quando estão no núcleo do pedido
+    const figura = hz(R_FIGURA) || (t(R_FIGURA) && !headKnown);
+    ctx.pessoa = t(R_PESSOA) || figura
       || (t(/\b(retrato|selfie|rosto|headshot)\b/) && !ctx.animal);
     ctx.humans = ctx.crianca || ctx.pessoa;
-    ctx.logo = t(/\b(logo\w*|icone\w*|marca|simbolo|identidade visual|emblema|mascote)\b/);
-    ctx.produto = t(/\b(produto\w*|frasco\w*|embalagem|embalagens|perfume\w*|garrafa\w*|tenis|sapato\w*|relogio\w*|celular|smartphone|notebook|fone\w*|bolsa\w*|cosmetic\w*|batom|caixa|lata|mochila\w*|camiseta\w*|jaqueta\w*|tablet)\b/);
+    ctx.logo = t(R_LOGO);
+    ctx.produto = t(R_PRODUTO);
     ctx.produtoTipo = t(/\b(tenis|sapato\w*|bota\w*|sandalia\w*|bolsa\w*|mochila\w*|camiseta\w*|roupa\w*|jaqueta\w*|vestido\w*)\b/) ? 'calcado'
       : t(/\b(relogio\w*|celular|smartphone|notebook|fone\w*|tablet)\b/) ? 'eletronico'
         : t(/\b(batom|cosmetic\w*|creme)\b/) ? 'cosmetico'
           : t(/\b(frasco\w*|perfume\w*|garrafa\w*|vidro)\b/) ? 'vidro' : null;
-    ctx.cidade = t(/\b(cidade|rua|ruas|predio\w*|arquitetura|casa|vila|maquete|skyline|avenida)\b/);
+    ctx.cidade = t(R_CIDADE);
     // «céu» isolado não faz paisagem quando a cena é urbana
     const ceuOk = !(ctx.cidade || ctx.ambiente === 'urbano');
-    ctx.paisagem = t(/\b(paisagem|montanh\w*|vale|floresta|praia|lago|cachoeira|horizonte|deserto|campo|serra|picos?|sobrevoo)\b/) || (ceuOk && t(/\bceu\b/));
-    const comidaRe = /\b(comida|cafe|espresso|prato|bolo|pizza|hamburguer|sorvete|fruta\w*|sobremesa|bebida|latte|xicara|doce\w*|leite|pao|salada|sanduiche|lanche|chocolate)\b/;
-    const comidaAny = t(comidaRe);
-    const comidaHead = comidaRe.test(head) || /\b(?:coffee|espresso|food|cake|pizza|burger|dessert|drink|latte|bread|salad|sandwich|chocolate)\b/.test(head);
-    // comida só comanda a descrição quando é o núcleo do pedido
-    ctx.comida = comidaAny && (comidaHead || !(ctx.humans || ctx.animal || ctx.logo || ctx.produto));
-    ctx.tecnologia = t(/\b(ciberseguranc\w*|tecnolog\w*|digital|dados|escudo digital|robo\w*|futurist\w*|hacker|codigo|inteligencia artificial)\b/);
-    ctx.cores = t(/(#[0-9a-f]{3,8}\b|\b(vermelh\w+|azul|azuis|azulad\w+|verde\w*|amarel\w+|laranja\w*|roxo\w*|rosa|preto\w*|branco\w*|cinza\w*|marrom|dourad\w+|prateado\w*|violeta|turquesa|bege|caramelo|ambar)\b)/);
+    ctx.paisagem = t(R_PAIS) || (ceuOk && t(/\bceu\b/));
+    const comidaAny = t(R_COMIDA);
+    const comidaHead = hz(R_COMIDA) || R_COMIDA_EN.test(headFull);
+    ctx.tecnologia = t(R_TEC);
+    ctx.cores = corNome || t(/(#[0-9a-f]{3,8}\b|\b(vermelh\w+|azul|azuis|azulad\w+|verde\w*|amarel\w+|laranja\w*|roxo\w*|rosa|preto\w*|branco\w*|cinza\w*|marrom|dourad\w+|prateado\w*|violeta|turquesa|bege|caramelo|ambar)\b)/);
+    // presença no texto (usada em «evitar»), antes de qualquer filtro de foco
+    ctx.has = { humans: ctx.humans, animal: ctx.animal };
+    // foco: com núcleo reconhecido, produto e comida secundários não comandam a cena
+    if (headKnown) {
+      ctx.produto = ctx.produto && R_PRODUTO.test(headProd);
+      ctx.comida = comidaAny && comidaHead;
+    } else {
+      ctx.comida = comidaAny && !(ctx.humans || ctx.animal || ctx.logo || ctx.produto);
+    }
+    if (!ctx.produto) ctx.produtoTipo = null;
+    // peça gráfica (cartaz, convite…): o assunto é a peça; o que ela cita fica só na ideia
+    if (ctx.peca) {
+      ctx.humans = ctx.crianca = ctx.pessoa = ctx.animal = ctx.produto = ctx.comida = ctx.paisagem = ctx.cidade = false;
+      ctx.produtoTipo = null;
+      ctx.praia = false;
+      ctx.ambiente = null;
+    }
     if (ctx.logo && ctx.ambiente !== 'estudio') ctx.ambiente = null;
-    // assunto principal: logo > pessoa > animal > produto > comida > tecnologia > paisagem > cidade
-    ctx.main = ctx.logo ? 'logo' : ctx.humans ? 'humano' : ctx.animal ? 'animal' : ctx.produto ? 'produto'
+    // fontes de luz citadas (forno, velas, fogueira…); não inventa fonte que o texto não cita
+    const fontes = [];
+    FONTES.forEach(([id, re]) => {
+      const m = re.exec(f);
+      if (!m) return;
+      if (id === 'vela' && VELA_BARCO.test(f)) return;
+      if (fonteApagada(id, t0)) return;
+      let key = id;
+      if (id === 'farol' && FAROL_VEICULO.test(f)) key = 'farol-carro';
+      fontes.push({ id: key, pos: m.index, plural: /s$/.test(m[0]) && id !== 'brasa' });
+    });
+    fontes.sort((a, b) => a.pos - b.pos);
+    ctx.fontes = fontes.slice(0, 2);
+    ctx.noiteLabel = /\bmadrugada\b/.test(f) ? 'madrugada' : 'noite';
+    const temaSrc = fold(core || text0);
+    const tms = TEMAS.filter((x) => x[1].test(temaSrc)).map((x) => x[0]);
+    // temas opostos («terror infantil», «terror de natal») anulam o clima: fica neutro
+    ctx.tema = tms.length > 1 && tms.includes('terror') ? null : (tms[0] || null);
+    // assunto principal: logo > peça > pessoa > animal > produto > comida > tecnologia > paisagem > cidade
+    ctx.main = ctx.logo ? 'logo' : ctx.peca ? 'peca' : ctx.humans ? 'humano' : ctx.animal ? 'animal' : ctx.produto ? 'produto'
       : ctx.comida ? 'comida' : ctx.tecnologia ? 'tecnologia' : ctx.paisagem ? 'paisagem' : ctx.cidade ? 'cidade' : null;
     ctx.neg = {
       humans: /\b(pessoa\w*|gente|ninguem|human\w*|crianc\w*|homem|mulher)\b/.test(nt) || /\bvazi[oa]s?\b/.test(f),
@@ -288,8 +483,10 @@
     if (t(/\b3d\b|renderiza/)) return '3d-animacao';
     if (t(/flat|vetorial/)) return 'flat';
     if (t(/\bilustra\w*|\bdesenho\b/)) return 'ilustracao';
+    if (ctx.peca) return 'design-grafico';
     if (t(/retro|vintage|analogic/)) return 'retro';
     if (t(/fotorrealis|hiper-?realis/)) return 'fotorrealista';
+    if (ctx.pecaFoto) return 'fotografia';
     if (ctx.tecnologia || t(/cinema|filme|cinematograf/)) return 'cinematografico';
     if (media === 'video' && (ctx.noite || ctx.chuva || ctx.paisagem || t(/drone|sobrevoo|aere/))) return 'cinematografico';
     if (ctx.humans || ctx.animal || ctx.comida || ctx.produto || ctx.paisagem || ctx.cidade) return 'fotografia';
@@ -339,7 +536,7 @@
     if (ctx.produto) others.push(T('com superfícies nítidas, reflexos controlados e acabamento de material bem definido', 'with crisp surfaces, controlled reflections and a well-defined material finish'));
     if (ctx.comida) others.push(T('com aparência fresca e apetitosa, texturas convidativas e detalhes bem definidos', 'with a fresh, appetizing look, inviting textures and well-defined details'));
     if (ctx.tecnologia) others.push(T('com elementos digitais luminosos e detalhes tecnológicos refinados', 'with luminous digital elements and refined technological details'));
-    if (ctx.main === 'paisagem') others.push(T('com camadas de profundidade, linhas naturais do relevo e horizonte bem resolvido', 'with layers of depth, natural lines of relief and a well-resolved horizon'));
+    if (ctx.main === 'paisagem' && ctx.paisagemNucleo) others.push(T('com camadas de profundidade, linhas naturais do relevo e horizonte bem resolvido', 'with layers of depth, natural lines of relief and a well-resolved horizon'));
     if (ctx.main === 'cidade' && ctx.ambiente !== 'urbano') others.push(T('com fachadas e pontos de luz organizados em perspectiva', 'with facades and points of light organized in perspective'));
     if (hum && ani) return hum + T(', e o animal ', ', and the animal ') + ani;
     if (hum) return hum;
@@ -399,6 +596,53 @@
   const LIGHT_CONFLICT = { noite: ['dourada', 'natural'], amanhecer: ['dourada', 'neon'], tarde: ['neon'], dia: ['dourada', 'neon'] };
   const PERIOD_LABEL = { noite: 'noite', amanhecer: 'amanhecer', tarde: 'fim de tarde', dia: 'dia' };
 
+  // fonte de luz citada no pedido: vira a fonte principal, combinada com o horário
+  const FONTE_TXT = {
+    forno: ['uma luz quente e alaranjada', 'a warm, orange light', 'do forno', 'dos fornos', 'the oven', 'the ovens'],
+    vela: ['uma luz suave e trêmula', 'a soft, flickering light', 'da vela', 'das velas', 'the candle', 'the candles'],
+    fogueira: ['um brilho quente e dançante', 'a warm, dancing glow', 'da fogueira', 'das fogueiras', 'the campfire', 'the campfires'],
+    lareira: ['um brilho quente e acolhedor', 'a warm, cozy glow', 'da lareira', 'das lareiras', 'the fireplace', 'the fireplaces'],
+    lampiao: ['uma luz amarelada e suave', 'a soft, yellowish light', 'do lampião', 'dos lampiões', 'the lantern', 'the lanterns'],
+    lanterna: ['uma luz pontual e direcionada', 'a focused, directional light', 'da lanterna', 'das lanternas', 'the lantern', 'the lanterns'],
+    tocha: ['uma luz quente e vacilante', 'a warm, wavering light', 'da tocha', 'das tochas', 'the torch', 'the torches'],
+    abajur: ['uma luz suave e acolhedora', 'a soft, welcoming light', 'do abajur', 'dos abajures', 'the lamp', 'the lamps'],
+    lustre: ['uma luz dourada e difusa', 'a diffuse golden light', 'do lustre', 'dos lustres', 'the chandelier', 'the chandeliers'],
+    farol: ['um feixe de luz intenso e direcional', 'an intense, directional beam of light', 'do farol', 'dos faróis', 'the lighthouse', 'the lighthouses'],
+    'farol-carro': ['uma luz intensa e direcional', 'an intense, directional light', 'do farol', 'dos faróis', 'the headlight', 'the headlights'],
+    brasa: ['um brilho avermelhado e quente', 'a warm, reddish glow', 'das brasas', 'das brasas', 'the embers', 'the embers']
+  };
+  function fonteLight(ctx, profile) {
+    const fs = ctx.fontes || [];
+    if (!fs.length) return null;
+    const row = (x) => FONTE_TXT[x.id];
+    const first = row(fs[0]);
+    const origem = list(fs.map((x) => (EN ? (x.plural ? row(x)[5] : row(x)[4]) : (x.plural ? row(x)[3] : row(x)[2]))));
+    const desc = EN ? first[1] + ' coming from ' + origem : first[0] + (/^um /.test(first[0]) ? ' vindo ' : ' vinda ') + origem;
+    const per = ctx.periodo;
+    let lead;
+    if (per === 'noite') lead = desc + T(' como fonte principal, em meio à penumbra da ' + ctx.noiteLabel, ' as the main source, amid the darkness of the ' + (ctx.noiteLabel === 'madrugada' ? 'early morning' : 'night'));
+    else if (per === 'amanhecer') lead = desc + T(' como fonte principal, combinada com a luz fria e suave do amanhecer', ' as the main source, combined with the cool, soft light of dawn');
+    else if (per === 'tarde') lead = desc + T(' como fonte principal, combinada com a luz dourada do fim de tarde', ' as the main source, combined with the golden light of late afternoon');
+    else if (per === 'dia') lead = desc + T(' como fonte principal, combinada com a luz natural do dia', ' as the main source, combined with the natural daylight');
+    else lead = desc + T(' como fonte principal de luz', ' as the main light source');
+    let shadow = ctx.chuva ? T('reflexos quentes nas superfícies molhadas e sombras profundas', 'warm reflections on wet surfaces and deep shadows')
+      : per === 'noite' ? T('sombras profundas ao redor e um brilho quente nos detalhes', 'deep shadows all around and a warm glow on the details')
+        : T('sombras suaves e um brilho quente nos detalhes', 'soft shadows and a warm glow on the details');
+    if (profile === 3 && !ctx.chuva) shadow += T(', com um contraste luminoso mais expressivo', ', plus a more expressive luminous contrast');
+    return { lead, shadow, locked: false, conflict: null };
+  }
+
+  function temaPeca(ctx) {
+    switch (ctx.tema) {
+      case 'terror': return { lead: T('uma iluminação baixa e dramática, com contraste forte', 'a low, dramatic lighting with strong contrast'), shadow: T('sombras profundas e atmosfera sombria definidas pela paleta', 'deep shadows and a dark atmosphere defined by the palette'), mood: T('sombrio, tenso e misterioso', 'dark, tense and mysterious') };
+      case 'natal': return { lead: T('uma luz quente e festiva', 'a warm, festive light'), shadow: T('contrastes suaves definidos pela paleta', 'soft contrasts defined by the palette'), mood: T('acolhedor, festivo e caloroso', 'cozy, festive and warm') };
+      case 'junina': return { lead: T('uma luz quente e festiva', 'a warm, festive light'), shadow: T('contrastes vivos definidos pela paleta', 'lively contrasts defined by the palette'), mood: T('festivo, caloroso e animado', 'festive, warm and lively') };
+      case 'infantil': return { lead: T('uma luz clara e alegre, sem sombras duras', 'a bright, cheerful light with no harsh shadows'), shadow: T('contrastes suaves definidos pela paleta', 'soft contrasts defined by the palette'), mood: T('alegre, lúdico e acolhedor', 'cheerful, playful and welcoming') };
+      case 'luxo': return { lead: T('uma luz suave e elegante, com acabamento refinado', 'a soft, elegant light with a refined finish'), shadow: T('contrastes sutis definidos pela paleta', 'subtle contrasts defined by the palette'), mood: T('elegante, sofisticado e exclusivo', 'elegant, sophisticated and exclusive') };
+      default: return null;
+    }
+  }
+
   function lightPhrase(ctx, p, profile) {
     const l = p.lighting && p.lighting !== 'auto' ? byId(D.lighting, p.lighting) : null;
     let conflict = null;
@@ -411,6 +655,14 @@
       conflict = 'A iluminação «' + l.label + '» foi ajustada porque o briefing indica ' + PERIOD_LABEL[ctx.periodo] + '.';
     }
     const h = ctx.humans;
+    if (ctx.design && ctx.main === 'peca') {
+      const tp = temaPeca(ctx);
+      if (tp) return { lead: tp.lead, shadow: ctx.semTexto ? tp.shadow : tp.shadow.replace(/ definidos? pela paleta/, ' definidos pela paleta e pela tipografia'), locked: false, conflict };
+      return { lead: T('uma luz uniforme e chapada, sem sombras marcadas', 'a flat, even light with no strong shadows'),
+        shadow: ctx.semTexto ? T('contrastes definidos pela paleta', 'contrasts defined by the palette') : T('contrastes definidos pela paleta e pela tipografia', 'contrasts defined by the palette and the typography'), locked: false, conflict };
+    }
+    const fonte = fonteLight(ctx, profile);
+    if (fonte && !ctx.logo) { fonte.conflict = conflict; return fonte; }
     const warm = h ? T('um brilho quente nos tons de pele e nos detalhes', 'a warm glow on skin tones and details') : T('um brilho quente nos detalhes', 'a warm glow on the details');
     const com = T(', com ', ', with ');
     let lead, shadow;
@@ -477,6 +729,8 @@
     const m = p.mood && p.mood !== 'auto' ? byId(D.mood, p.mood) : null;
     if (m && m.prose) return EN ? (DEN.mood[m.id] || m.prose) : m.prose;
     if (ctx.logo) return T('profissional, limpo e sofisticado', 'professional, clean and sophisticated');
+    if (ctx.design && ctx.main === 'peca' && temaPeca(ctx)) return temaPeca(ctx).mood;
+    if (ctx.design && ctx.main === 'peca' && !ctx.tecnologia) return T('claro, comunicativo e atraente', 'clear, communicative and attractive');
     if (ctx.repouso && (ctx.humans || ctx.animal)) return T('sereno, calmo e aconchegante', 'serene, calm and cozy');
     if ((ctx.crianca || ctx.animal) && ctx.periodo !== 'noite') return T('alegre, leve, afetuoso e cheio de energia', 'cheerful, light, affectionate and full of energy');
     if (ctx.periodo === 'noite' && ctx.ambiente === 'urbano') return T('intimista, cinematográfico e levemente nostálgico', 'intimate, cinematic and slightly nostalgic');
@@ -489,6 +743,10 @@
 
   // «pequenos gestos» só faz sentido quando há pessoas ou animais
   function moodNuance(profile, ctx) {
+    if (ctx.design && ctx.main === 'peca') {
+      if (profile === 1) return ctx.semTexto ? T(', com atenção aos pequenos detalhes', ', with attention to small details') : T(', com atenção à tipografia e aos pequenos detalhes', ', with attention to the typography and small details');
+      if (profile === 2) return T(', com respiro e equilíbrio na composição', ', with breathing room and balance in the composition');
+    }
     if (profile === 1 && (ctx.humans || ctx.animal)) return T(', com atenção aos pequenos gestos e detalhes', ', with attention to small gestures and details');
     return [
       '',
@@ -504,6 +762,13 @@
     if (fr) {
       const e = DEN.framing[fr.id] || {};
       return { plano: EN ? e.prose : fr.prose, angle: EN ? (e.angle || null) : (fr.angle || null) };
+    }
+    if (ctx.design && ctx.main === 'peca') {
+      const pl = [T('layout frontal e equilibrado', 'a frontal, balanced layout'),
+        ctx.semTexto ? T('layout frontal com foco nos detalhes dos elementos', 'a frontal layout focused on the details of the elements') : T('layout frontal com foco nos detalhes da tipografia e dos elementos', 'a frontal layout focused on the typography and the details of the elements'),
+        T('layout frontal com muito respiro ao redor dos elementos', 'a frontal layout with plenty of space around the elements'),
+        T('layout frontal com contraste forte entre os elementos', 'a frontal layout with strong contrast between the elements')][profile] || '';
+      return { plano: pl, angle: null };
     }
     if (profile === 1) return { plano: T('plano próximo', 'a close shot'), angle: null };
     if (profile === 2) return { plano: T('plano aberto', 'a wide shot'), angle: null };
@@ -521,6 +786,7 @@
     if (fr.angle) return fr.angle;
     const lockedFr = P.framing && P.framing !== 'auto' ? P.framing : null;
     if (ctx.main === 'logo') return T('o símbolo livre de qualquer distração', 'the symbol free of any distraction');
+    if (ctx.design && ctx.main === 'peca' && !lockedFr) return T('os elementos organizados por ordem de importância, com espaço de respiro entre eles', 'the elements arranged by order of importance, with breathing room between them');
     const droneCam = P.media === 'video' && P.video && P.video.camera === 'drone';
     if (ctx.aereo || droneCam) return T('a câmera elevada, com visão ampla de cima para a cena', 'the camera raised, with a wide view down over the scene');
     if (profile === 3) return T('a câmera levemente inclinada em um ângulo dinâmico', 'the camera slightly tilted at a dynamic angle');
@@ -554,11 +820,12 @@
       const term = (m ? r.slice(m[0].length) : r).replace(/[.\s]+$/, '').trim();
       if (term) terms.push({ pt: term, term: EN && !looksEnglish(term) ? translateCore(term).text : term, label: 'sem ' + term });
     });
-    const overlay = (p.overlayText || '').trim();
+    const overlay = (p.overlayText || '').trim() || ctx.quoted || '';
+    const pres = ctx.has || ctx;
     // negações escritas no próprio briefing ("sem pessoas") viram itens de Evitar
     if (ctx.neg) {
-      if (ctx.neg.humans && !ctx.humans) terms.push({ pt: 'pessoas', term: T('pessoas', 'people'), label: 'sem pessoas' });
-      if (ctx.neg.animal && !ctx.animal) terms.push({ pt: 'animais', term: T('animais', 'animals'), label: 'sem animais' });
+      if (ctx.neg.humans && !pres.humans) terms.push({ pt: 'pessoas', term: T('pessoas', 'people'), label: 'sem pessoas' });
+      if (ctx.neg.animal && !pres.animal) terms.push({ pt: 'animais', term: T('animais', 'animals'), label: 'sem animais' });
       if (ctx.neg.texto && !overlay) terms.push({ pt: 'texto', term: T('texto', 'text'), label: 'sem texto' });
     }
     const seen = {};
@@ -569,11 +836,11 @@
         notices.push('«' + x.label + '» foi ignorado porque você pediu um texto dentro da mídia.');
         return false;
       }
-      if (ctx.humans && /^(pessoas?|gente|humanos?|people|persons?|humans?)$/.test(k)) {
+      if (pres.humans && /^(pessoas?|gente|humanos?|people|persons?|humans?)$/.test(k)) {
         notices.push('«' + x.label + '» foi ignorado porque o briefing menciona pessoas.');
         return false;
       }
-      if (ctx.animal && /^(animais|animal|animals?)$/.test(k)) {
+      if (pres.animal && /^(animais|animal|animals?)$/.test(k)) {
         notices.push('«' + x.label + '» foi ignorado porque o briefing menciona animais.');
         return false;
       }
@@ -611,16 +878,21 @@
       en: EN, lvl: LEVELS[P.promptLength] || 3, mj: P.mj || {},
       video, asp, dur, tec, acab: EN ? stE.acab : st.acab, tx, core,
       subj: subjectClause(ctx),
-      setting: ctx.logo ? '' : settingClause(ctx),
+      setting: ctx.logo || (ctx.design && ctx.main === 'peca') ? '' : settingClause(ctx),
       ref: referenceClause(P.reference),
       plano: fr.plano, angle: anglePhrase(ctx, fr, profile, P), presetP: presetProse(P),
       lead: light.lead, shadow: light.shadow, pal: palettePhrase(ctx, P),
       mood, moodArt: EN ? (/^[aeiou]/i.test(mood) ? 'an ' : 'a ') + mood + ' mood' : '',
       nuance: moodLocked ? '' : moodNuance(profile, ctx),
-      emph: emphasis(profile, ctx, video, P, false), emphClause: emphasisClause(profile),
+      emph: emphasis(profile, ctx, video, P, false), emphClause: emphasisClause(profile, ctx),
       overlay: (P.overlayText || '').trim().replace(/"/g, "'"), overlayPos: overlayPosition(P),
       avoid: avoid.terms, profile, cam: null, pace: null, aud: null, noCuts: false
     };
+    // texto entre aspas na ideia, sem texto digitado na ficha: pede exatamente esse texto, legível
+    if (!x.overlay && ctx.quoted) {
+      x.overlay = ctx.quoted;
+      x.overlayPos = T('exatamente como escrito, legível e ', 'exactly as written, legible and ') + x.overlayPos;
+    }
     if (video) {
       const camB = byId(D.video.cameras, v.camera) || D.video.cameras[2];
       x.cam = { id: camB.id, prose: EN ? DEN.video.cameras[camB.id] : camB.prose, k: EN ? camB.kEn : camB.k };
@@ -862,7 +1134,12 @@
     return FORMATTERS[aiOf(P)](gatherParts(P, core, ctx, st, avoid, profile));
   }
 
-  function emphasisClause(profile) {
+  function emphasisClause(profile, ctx) {
+    if (ctx && ctx.design && ctx.main === 'peca') {
+      if (profile === 1) return ctx.semTexto ? T('ênfase nos detalhes dos elementos', 'emphasis on the details of the elements') : T('ênfase na tipografia e nos detalhes dos elementos', 'emphasis on the typography and the details of the elements');
+      if (profile === 2) return T('ênfase no espaço de respiro ao redor dos elementos', 'emphasis on the breathing space around the elements');
+      if (profile === 3) return T('linguagem de design editorial e contraste forte', 'an editorial design language with strong contrast');
+    }
     if (profile === 1) return T('ênfase nas texturas e nos pequenos detalhes', 'emphasis on textures and small details');
     if (profile === 2) return T('ênfase na atmosfera e na ambientação do cenário', 'emphasis on the atmosphere and the setting of the scene');
     if (profile === 3) return T('linguagem visual editorial e dinâmica', 'an editorial, dynamic visual language');
@@ -877,6 +1154,11 @@
       if (profile === 1) return T('Dê ênfase às texturas e aos pequenos detalhes do assunto.', 'Emphasize the textures and small details of the subject.');
       if (profile === 2) return T('Dê ênfase à atmosfera e à ambientação do cenário.', 'Emphasize the atmosphere and the setting of the scene.');
       return T('Dê ênfase a uma linguagem visual editorial, mantendo o enquadramento e a iluminação descritos.', 'Emphasize an editorial visual language, keeping the framing and lighting described.');
+    }
+    if (ctx.design && ctx.main === 'peca') {
+      if (profile === 1) return ctx.semTexto ? T('A ênfase recai sobre os detalhes dos elementos gráficos, mantendo a hierarquia visual.', 'The emphasis falls on the details of the graphic elements, keeping the visual hierarchy.') : T('A ênfase recai sobre os detalhes da tipografia e dos elementos gráficos, mantendo a hierarquia visual.', 'The emphasis falls on the details of the typography and the graphic elements, keeping the visual hierarchy.');
+      if (profile === 2) return T('A ênfase recai sobre o espaço ao redor dos elementos, que dá respiro à composição.', 'The emphasis falls on the space around the elements, which gives the composition room to breathe.');
+      return T('A ênfase está em uma composição ousada, com contraste forte entre os elementos e linguagem de design editorial.', 'The emphasis is on a bold composition, with strong contrast between the elements and an editorial design language.');
     }
     const fr = P.framing && P.framing !== 'auto' ? P.framing : null;
     const lightLocked = P.lighting && P.lighting !== 'auto';
@@ -934,6 +1216,25 @@
   const DICT_A = parseDict('bonito=beautiful|lindo=beautiful|feliz=happy|alegre=cheerful|triste=sad|grande=big|pequeno=small|minusculo=tiny|alto=tall|baixo=low|longo=long|curto=short|velho=old|novo=new|antigo=ancient|moderno=modern|futurista=futuristic|simples=simple|elegante=elegant|luxuoso=luxurious|colorido=colorful|claro=bright|escuro=dark|brilhante=bright|luminoso=luminous|translucido=translucent|transparente=transparent|suave=soft|macio=soft|quente=warm|frio=cold|gelado=icy|fofo=cute|fofinho=cute|simpatico=friendly|amigavel=friendly|bravo=angry|calmo=calm|sereno=serene|tranquilo=peaceful|misterioso=mysterious|magico=magical|epico=epic|dramatico=dramatic|romantico=romantic|aconchegante=cozy|acolhedor=cozy|vazio=empty|cheio=full|limpo=clean|sujo=dirty|molhado=wet|seco=dry|verde=green|azul=blue|vermelho=red|amarelo=yellow|laranja=orange|roxo=purple|rosa=pink|preto=black|branco=white|cinza=gray|marrom=brown|dourado=golden|prateado=silver|bege=beige|turquesa=turquoise|violeta=violet|ensolarado=sunny|nublado=cloudy|chuvoso=rainy|nevado=snowy|noturno=nocturnal|minimalista=minimalist|artesanal=artisanal|profissional=professional|realista=realistic|europeu=European|brasileiro=Brazilian|japones=Japanese|digital=digital|tecnologico=technological|corporativo=corporate|gigante=giant|enorme=huge|redondo=round|quadrado=square|liso=plain|estilizado=stylized|cremoso=creamy|vaporizado=steamed|ceramico=ceramic|ambar=amber|profundo=deep|delicado=delicate|forte=strong|leve=light|vivo=lively|vibrante=vibrant|saturado=saturated|pastel=pastel|neon=neon|fresco=fresh|saboroso=tasty|gostoso=tasty|aberto=open|fechado=closed|solitario=lonely|abandonado=abandoned|flutuante=floating|artistico=artistic|criativo=creative|colorida=colorful|detalhado=detailed|divertido=fun|inteiro=whole|pequena=small');
   const DICT_W = parseDict('brincando=playing|correndo=running|andando=walking|caminhando=walking|pulando=jumping|voando=flying|nadando=swimming|dormindo=sleeping|sorrindo=smiling|rindo=laughing|dancando=dancing|cantando=singing|tocando=playing|segurando=holding|usando=wearing|vestindo=wearing|carregando=carrying|olhando=looking|observando=watching|lendo=reading|escrevendo=writing|desenhando=drawing|pintando=painting|cozinhando=cooking|preparando=preparing|despejando=pouring|girando=spinning|flutuando=floating|sentado=sitting|sentada=sitting|deitado=lying|deitada=lying|parado=standing|abracando=hugging|comendo=eating|bebendo=drinking|pensando=thinking|descansando=resting|pescando=fishing|surfando=surfing|esquiando=skiing|pedalando=cycling|dirigindo=driving|brilhando=shining|caindo=falling|nevando=snowing|chovendo=raining|construindo=building|subindo=climbing|descendo=descending|cavalgando=riding|atravessando=crossing|sobrevoando=flying over|explorando=exploring|jogando=playing|trabalhando=working|estudando=studying|viajando=traveling|esperando=waiting|chegando=arriving|saindo=leaving|abrindo=opening|fechando=closing|envolto=wrapped|envolta=wrapped|coberto=covered|cobertos=covered|coberta=covered|cobertas=covered|cercado=surrounded|cercada=surrounded|iluminado=illuminated|feito=made|feita=made|lentamente=slowly|rapidamente=quickly|suavemente=gently|muito=very|bem=well|bastante=quite|mais=more|menos=less|tambem=also|apenas=only|ja=already|juntos=together|sozinho=alone|sozinha=alone|inteiramente=entirely|recem=freshly|dois=two|duas=two|tres=three|quatro=four|cinco=five|varios=several|varias=several|alguns=some|algumas=some|muitos=many|muitas=many|cada=each|outro=another|outra=another|mesmo=same|todo=all|toda=all|seu=its|sua=its|seus=its|suas=its|que=that|como=like|onde=where|quando=when|enquanto=while|ao=at the|aos=at the|as=the|os=the|o=the|a=the|um=\u0002|uma=\u0002|uns=some|umas=some|de=of|do=of the|da=of the|dos=of the|das=of the|em=in|no=in the|na=in the|nos=in the|nas=in the|num=in \u0002|numa=in \u0002|dum=of \u0002|duma=of \u0002|pelo=by the|pela=by the|pelos=by the|pelas=by the|com=with|sem=without|sobre=over|sob=under|entre=between|por=by|para=for|pra=for|ate=until|desde=since|e=and|ou=or|mas=but|so=only');
   const DICT_PH = parseDict('massinha de modelar=modeling clay|papel recortado=cut paper|feito de=made of|feita de=made of|feitos de=made of|feitas de=made of|ao fundo=in the background|ao redor de=around|em volta de=around|fim de tarde=late afternoon|por do sol=sunset|nascer do sol=sunrise|vista de cima=view from above|de cima=from above|pet shop=pet shop|golden retriever=golden retriever|guarda chuva=umbrella|rua de paralelepipedos=cobblestone street|em cima de=on top of|em frente a=in front of|em frente de=in front of|perto de=near|ao lado de=next to|dentro de=inside|fora de=outside|cheio de=full of|cheia de=full of|cheios de=full of|cheias de=full of|preto e branco=black and white|um pouco=a little|de manha=in the morning|de noite=at night|a noite=at night|a tarde=in the afternoon|ao amanhecer=at dawn|ao entardecer=at dusk|ao anoitecer=at nightfall|no verao=in the summer|no inverno=in the winter|no outono=in the fall|na primavera=in the spring|recem tomado banho=freshly bathed|recem-tomado banho=freshly bathed|de estilo=in the style of|em estilo=in the style of|de vidro=glass|de papel=paper|de madeira=wooden|de pedra=stone|de metal=metal|de cafe=coffee|em pe=standing|de pe=standing|cachorro salsicha=dachshund|cao salsicha=dachshund|ao ar livre=outdoors|ar livre=outdoors|ao por do sol=at sunset|ao nascer do sol=at sunrise|no sofa=on the sofa|em um sofa=on a sofa|em uma estrada=on a road|na estrada=on the road|na praia=on the beach|em uma praia=on a beach|na rua=on the street|em uma rua=on a street|em um barco=on a boat|na grama=on the grass|na mesa=on the table|em uma mesa=on a table|na areia=on the sand|na neve=on the snow|em uma montanha=on a mountain|na montanha=on the mountain|em um telhado=on a roof|no telhado=on the roof|em um galho=on a branch|no chao=on the floor|na parede=on the wall|ao ar livre=outdoors');
+
+  // v3.1: vocabulário do dia a dia (dicionário offline; palavras fora dele seguem avisadas como não traduzidas)
+  const EXTRA_N = parseDict('pipa=kite|rede=net|camisa=shirt|casaco=coat|blusa=blouse|saia=skirt|terno=suit|uniforme=uniform|bone=cap|avental=apron|calca=pants|fantasia=costume|tunica=tunic|macacao=jumpsuit|sobretudo=overcoat|colete=vest|gravata=tie|turbante=turban|manto=cloak|lenco=scarf|cachecol=scarf|gorro=beanie|jaleco=lab coat|biquini=bikini|pijama=pajamas|bermuda=shorts|escritora=writer|leitor=reader|leitora=reader|enfermeira=nurse|enfermeiro=nurse|carteiro=mailman|agricultor=farmer|agricultora=farmer|cinema=cinema|planta=plant|dentista=dentist|advogado=lawyer|advogada=lawyer|engenheiro=engineer|cientista=scientist|motorista=driver|marinheiro=sailor|senhora=woman|senhor=man|padeiro=baker|padeira=baker|forno=oven|vapor=steam|fumaca=smoke|telhado=roof|muro=wall|parede=wall|caixa=box|cartaz=poster|convite=invitation|casamento=wedding|pilha=stack|tabuleiro=board|xadrez=chess|bairro=neighborhood|sabado=Saturday|domingo=Sunday|cesta=basket|cesto=basket|vaso=vase|tigela=bowl|bandeja=tray|pote=jar|sacola=shopping bag|lampada=lamp|vela=candle|fogueira=campfire|lareira=fireplace|lanterna=lantern|lampiao=lantern|tocha=torch|abajur=lamp|lustre=chandelier|farol=lighthouse|brasa=ember|tijolo=brick|chao=floor|teto=ceiling|escada=staircase|varanda=balcony|quintal=backyard|esquina=corner|beco=alley|buque=bouquet|ramo=bunch|coroa=crown|espada=sword|armadura=armor|trono=throne|cavaleiro=knight|pirata=pirate|fantasma=ghost|caveira=skull|gaivota=seagull|coruja=owl|aranha=spider|cobra=snake|sapo=frog|esquilo=squirrel|trigo=wheat|milho=corn|uva=grape|maca=apple|banana=banana|morango=strawberry|limao=lemon|queijo=cheese|ovo=egg|biscoito=cookie|torta=pie|cerveja=beer|vinho=wine|suco=juice|cha=tea|gelo=ice|trovao=thunder|relampago=lightning|estacao=station|aeroporto=airport|porto=harbor|cais=pier|tenda=tent|fogao=stove|geladeira=fridge|pia=sink|prateleira=shelf|tapete=rug|cortina=curtain|espelho=mirror|mala=suitcase|chave=key|moeda=coin|carta=letter|caderno=notebook|lapis=pencil|caneta=pen|tinta=paint|pincel=brush|tela=canvas|camera=camera|microfone=microphone|palco=stage|plateia=audience|multidao=crowd|estatua=statue|chafariz=fountain|tunel=tunnel|muralha=wall|torre=tower|templo=temple|catedral=cathedral|aldeia=village|cabana=cabin|celeiro=barn|moinho=windmill|trator=tractor|plantacao=plantation|horta=vegetable garden|jardineiro=gardener|pescador=fisherman|fazendeiro=farmer|cozinheiro=cook|garcom=waiter|soldado=soldier|monge=monk|noiva=bride|noivo=groom|mago=wizard|bruxa=witch|mae=mother|pai=father|irmao=brother|irma=sister|filho=son|filha=daughter|oculos=glasses|sorriso=smile|gota=drop|bolha=bubble|chama=flame|poeira=dust|lama=mud|poca=puddle|galho=branch|raiz=root|tronco=trunk|arbusto=bush|cacto=cactus|rocha=rock|colina=hill|penhasco=cliff|caverna=cave|gruta=cave|lagoa=pond|riacho=stream|paes=bread|livros=books|feira=fair|trilho=track|ferrovia=railway|banco=bench|degrau=step|corrimao=handrail|ladrilho=tile|azulejo=tile|fachada=facade|vitrine=shop window|letreiro=sign|poste=lamp post|semaforo=traffic light|ciclista=cyclist|motociclista=motorcyclist|viajante=traveler|turista=tourist|estudante=student|aluno=student|vendedor=seller|artesao=craftsman|ceramica=ceramics|argila=clay|barro=clay|tecelagem=weaving|bordadeira=embroiderer|costureira=seamstress|barbeiro=barber|ferreiro=blacksmith|marceneiro=carpenter|carpinteiro=carpenter|pedreiro=bricklayer|pintor=painter|escultor=sculptor|poeta=poet|escritor=writer|mesa de centro=coffee table');
+  const EXTRA_A = parseDict('usado=used|usada=used|usados=used|usadas=used|caido=fallen|caida=fallen|caidos=fallen|caidas=fallen|antigo=old|antiga=old|antigos=old|antigas=old|velha=old|nova=new|alta=tall|baixa=low|longa=long|curta=short|escura=dark|clara=bright|quente=warm|fria=cold|gelada=icy|cheia=full|vazia=empty|limpa=clean|suja=dirty|molhada=wet|seca=dry|aberta=open|fechada=closed|abandonada=abandoned|vermelha=red|amarela=yellow|preta=black|branca=white|roxa=purple|dourada=golden|prateada=silver|bonita=beautiful|pequenos=small|pequenas=small|grandes=big|velhos=old|velhas=old|novos=new|novas=new|pintado=painted|pintada=painted|iluminada=lit|dourados=golden|douradas=golden|vermelhos=red|vermelhas=red|rustico=rustic|rustica=rustic|charmoso=charming|charmosa=charming|tradicional=traditional|medieval=medieval|elegante=elegant|gigantesco=giant|empoeirado=dusty|empoeirada=dusty|enferrujado=rusty|enferrujada=rusty|quebrado=broken|quebrada=broken|acesa=lit|aceso=lit|acesas=lit|acesos=lit|queimada=burnt|queimado=burnt');
+  const EXTRA_W = parseDict('consertando=mending|estacionado=parked|estacionada=parked|soltando=flying|tirando=taking|saindo=coming out|encostado=leaning|encostada=leaning|encostados=leaning|encostadas=leaning|assando=baking|cortando=cutting|regando=watering|tomando=drinking|servindo=serving|vendendo=selling|comprando=buying|lavando=washing|limpando=cleaning|pendurado=hanging|pendurada=hanging|apoiado=resting|apoiada=resting|derramando=spilling|misturando=mixing|amassando=kneading|conversando=chatting|rezando=praying|acendendo=lighting|queimando=burning|ardendo=burning|escorrendo=dripping|colhendo=picking|escrito=written|escrita=written|plantando=planting|carregado=loaded|puxando=pulling|empurrando=pushing|segurou=held|amanhecendo=dawning|escondido=hidden|escondida=hidden|apoiados=resting|sentados=sitting|sentadas=sitting|parada=standing|paradas=standing|parados=standing|deitados=lying|acima=above|abaixo=below|atras=behind|diante=in front of|junto=next to|alem=beyond|apos=after|antes=before|durante=during|fora=outside|dentro=inside');
+  const EXTRA_PH = parseDict('na frente de=in front of|a frente de=in front of|em frente a=in front of|em frente ao=in front of the|ao lado de=next to|ao lado do=next to the|ao lado da=next to the|ao lado dos=next to the|ao lado das=next to the|perto de=near|perto do=near the|perto da=near the|atras de=behind|atras do=behind the|atras da=behind the|dentro de=inside|dentro do=inside the|dentro da=inside the|no cais=on the pier|soltando pipa=flying a kite|soltando uma pipa=flying a kite|cartaz de cinema=movie poster|de madrugada=in the early morning hours|na madrugada=in the early morning hours|de tarde=in the afternoon|de dia=during the day|de noite=at night|no sabado=on Saturday|no domingo=on Sunday|aos sabados=on Saturdays|aos domingos=on Sundays|rei de xadrez=chess king|rainha de xadrez=chess queen|peca de xadrez=chess piece|tomando banho=taking a bath|xicara de cafe=cup of coffee|caneca de cafe=mug of coffee|copo de agua=glass of water|copo de leite=glass of milk|feira de livros=book fair|feira livre=street market|pintado de=painted in|pintada de=painted in|pintados de=painted in|pintadas de=painted in|encostado no=leaning against the|encostada no=leaning against the|encostado na=leaning against the|encostada na=leaning against the|encostado ao=leaning against the|encostada ao=leaning against the|apoiado no=resting on the|apoiada na=resting on the|apoiado na=resting on the|pendurado na=hanging on the|pendurado no=hanging on the|pendurada na=hanging on the|no tabuleiro=on the board|convite de casamento=wedding invitation|convite de aniversario=birthday invitation|convite de festa=party invitation|cartaz de show=concert poster|cartaz de filme=movie poster|flores do campo=wildflowers|num banco=on a bench|numa cadeira=on a chair|numa pedra=on a rock|numa prateleira=on a shelf|sobre o chao=on the floor|sobre a grama=on the grass|de ferro=iron|de ouro=gold|de prata=silver|de couro=leather|de plastico=plastic|de tecido=fabric|de barro=clay|de ceramica=ceramic|de luxo=luxury|de bairro=neighborhood|de rua=street|de lenha=wood-fired|de tijolos=brick|de tijolo=brick|de cima do=from the top of|logo atras=right behind|bem pequeno=very small|ao longe=in the distance|de longe=from afar|de perto=up close|com vista para=overlooking|cheio de gente=crowded|a luz de=by the light of|a luz de velas=by candlelight|luz de velas=candlelight|luz de vela=candlelight');
+  // R2: traços físicos, voadores, locuções de lugar com de/do/da
+  Object.assign(DICT_N, parseDict('olhos=eyes|olho=eye|cabelo=hair|cabelos=hair|barba=beard|bigode=mustache|trancas=braids|cachos=curls|sardas=freckles|chifres=horns|asas=wings|bar=bar|amigo=friend|amiga=friend'));
+  Object.assign(EXTRA_A, parseDict('voador=flying|voadora=flying|voadores=flying|voadoras=flying|curto=short|curta=short|curtos=short|curtas=short|longo=long|longa=long|longos=long|longas=long|cacheado=curly|cacheados=curly|liso=straight|lisos=straight|lisa=straight|lisas=straight|grisalho=gray|grisalhos=gray|ruivo=red|ruivos=red|loiro=blond|loiros=blond|loira=blond|loiras=blond'));
+  Object.assign(DICT_N, EXTRA_N); Object.assign(DICT_A, EXTRA_A); Object.assign(DICT_W, EXTRA_W); Object.assign(DICT_PH, EXTRA_PH);
+  const MATERIAL_PH = /^(?:glass|paper|wooden|stone|metal|coffee|iron|gold|silver|leather|plastic|fabric|clay|ceramic|luxury|neighborhood|street|wood-fired|brick)$/;
+  const PESSOA_EN = /(?:girl|boy|man|woman|child|children|baby|person|people|lady|baker|painter|writer|reader|nurse|farmer|mailman|fisherman|student|dancer|cook|chef|soldier|king|queen|princess|bride|groom|wizard|witch|monk|pirate|knight|athlete|musician|singer|artist|doctor|teacher|tourist|traveler|cyclist|gardener|waiter|seller|barber|blacksmith|carpenter|sculptor|poet|dentist|lawyer|engineer|scientist|driver|sailor)s?$/;
+  const CLOTH_PT = /^(?:vestido|chapeu|camisa|camiseta|jaqueta|casaco|blusa|saia|terno|uniforme|bone|avental|calca|fantasia|armadura|tunica|macacao|sobretudo|colete|gravata|turbante|manto|lenco|cachecol|gorro|jaleco|biquini|pijama|bermuda)s?$/;
+  const PLACE2 = { 'na frente': 'in front of', 'a frente': 'in front of', 'em frente': 'in front of', 'em cima': 'on top of', 'ao lado': 'next to', 'ao redor': 'around', 'por baixo': 'under', 'por cima': 'over' };
+  const PLACE1 = { perto: 'near', dentro: 'inside', fora: 'outside', atras: 'behind', embaixo: 'under', debaixo: 'under', acima: 'above', abaixo: 'below', diante: 'in front of' };
+  const TRACO_PT = /^(?:olhos?|cabelos?|barba|bigode|oculos|trancas?|cachos|sardas|chifres|asas)$/;
+  const REMOVE_VERB = /^(?:taking|pulling|removing|falling|pouring|leaving|getting)$/;
+  const ADJ_EN = new Set(Object.values(Object.assign({}, DICT_A)).concat(['glass', 'paper', 'wooden', 'stone', 'metal', 'iron', 'gold', 'silver', 'leather', 'plastic', 'fabric', 'clay', 'ceramic']));
+  const STEAM_N = /^(?:steam|smoke|mist|fog)$/;
   const IRREG_PL = { child: 'children', person: 'people', man: 'men', woman: 'women', leaf: 'leaves', wolf: 'wolves', fish: 'fish', sheep: 'sheep', foot: 'feet', shelf: 'shelves', 'elderly man': 'elderly men', 'elderly woman': 'elderly women', 'young person': 'young people' };
   const pluralEn = (w) => {
     if (IRREG_PL[w]) return IRREG_PL[w];
@@ -974,7 +1275,9 @@
     const key = fold(core);
     if (IDEA_MAP[key]) return { text: IDEA_MAP[key], unknown: 0 };
     const prot = [];
-    const s = String(core).replace(/«[^»]*»|"[^"]*"|“[^”]*”|#[0-9a-fA-F]{3,8}\b/g, (m) => { prot.push(m); return ' \u0001' + (prot.length - 1) + '\u0001 '; });
+    let s = String(core).replace(/«[^»]*»|"[^"]*"|“[^”]*”|#[0-9a-fA-F]{3,8}\b/g, (m) => { prot.push(m); return ' \u0001' + (prot.length - 1) + '\u0001 '; });
+    const sq = quoteSpans(s).filter((x) => x.single);
+    for (let k = sq.length - 1; k >= 0; k--) { prot.push(s.slice(sq[k].start, sq[k].end)); s = s.slice(0, sq[k].start) + ' \u0001' + (prot.length - 1) + '\u0001 ' + s.slice(sq[k].end); }
     const toks = s.match(/\u0001\d+\u0001|[\p{L}\p{N}'-]+|[^\s\p{L}\p{N}]/gu) || [];
     const isWord = (tk) => /^[\p{L}\p{N}]/u.test(tk);
     const units = [];
@@ -983,6 +1286,18 @@
       const tk = toks[i];
       if (/^\u0001\d+\u0001$/.test(tk)) { units.push({ en: prot[parseInt(tk.replace(/\u0001/g, ''), 10)], cls: 'P' }); i++; continue; }
       if (!isWord(tk)) { units.push({ en: tk, cls: 'punct' }); i++; continue; }
+      // locução de lugar + de/do/da/dos/das: «na frente da padaria» → «in front of the bakery»
+      {
+        const nx = toks[i + 1];
+        let pl = null, len = 0;
+        if (nx && isWord(nx) && PLACE2[fold(tk + ' ' + nx)]) { pl = PLACE2[fold(tk + ' ' + nx)]; len = 2; }
+        else if (PLACE1[fold(tk)]) { pl = PLACE1[fold(tk)]; len = 1; }
+        const aft = pl && toks[i + len];
+        if (aft && /^(?:de|do|da|dos|das)$/.test(fold(aft))) {
+          units.push({ en: pl + (/^d[oa]s?$/.test(fold(aft)) ? ' the' : ''), cls: 'W' });
+          i += len + 1; continue;
+        }
+      }
       let done = false;
       for (let n = 4; n >= 2 && !done; n--) {
         const seg = toks.slice(i, i + n);
@@ -990,7 +1305,7 @@
         const k = fold(seg.join(' ')).replace(/-/g, ' ');
         if (DICT_PH[k]) {
           const en = DICT_PH[k];
-          units.push({ en, cls: /^(?:modeling clay|cut paper|umbrella|cobblestone street|dachshund|golden retriever|pet shop|sunset|sunrise|late afternoon)$/.test(en) ? 'N' : 'W' });
+          units.push({ en, cls: /^(?:modeling clay|cut paper|umbrella|cobblestone street|dachshund|golden retriever|pet shop|sunset|sunrise|late afternoon|wedding invitation|birthday invitation|party invitation|concert poster|movie poster|wildflowers|chess king|chess queen|chess piece|cup of coffee|mug of coffee|glass of water|glass of milk|book fair|street market|candlelight)$/.test(en) ? 'N' : MATERIAL_PH.test(en) && /^de /.test(k) ? 'A' : 'W' });
           i += n; done = true;
         }
       }
@@ -999,11 +1314,27 @@
       if (/^\p{Lu}/u.test(tk) && i > 0 && units.length && !NAMES.has(w) && !lookupWord(w)) { units.push({ en: tk, cls: 'P' }); i++; continue; }
       if (NAMES.has(w)) { units.push({ en: tk, cls: 'P' }); i++; continue; }
       if (/^\d/.test(tk)) { units.push({ en: tk, cls: 'W' }); i++; continue; }
+      const prevU = units[units.length - 1];
+      if (/^(?:do|da|dos|das)$/.test(w) && units.slice(-3).some((u) => u.cls === 'W' && REMOVE_VERB.test(u.en))) { units.push({ en: 'out of the', cls: 'W' }); i++; continue; }
+      if (w === 'de' && prevU && prevU.cls !== 'punct' && toks[i + 1] && TRACO_PT.test(fold(toks[i + 1]))) {
+        units.push({ en: 'with', cls: 'W' });
+        if (/^(?:barba|bigode)$/.test(fold(toks[i + 1]))) units.push({ en: '\u0002', cls: 'art' });
+        i++; continue;
+      }
+      if (w === 'de' && prevU && PESSOA_EN.test(prevU.en) && toks[i + 1] && CLOTH_PT.test(fold(toks[i + 1]))) {
+        const plural = /s$/.test(fold(toks[i + 1]));
+        units.push({ en: 'in', cls: 'W' });
+        if (!plural) units.push({ en: '\u0002', cls: 'art' });
+        i++; continue;
+      }
+      if (/^(?:o|a|os|as)$/.test(w) && prevU && prevU.cls === 'W' && /ing$/.test(prevU.en)) { units.push({ en: 'the', cls: 'W' }); i++; continue; }
+      if (/^(?:idos[oa]s?|jovens?)$/.test(w) && prevU && (prevU.cls === 'N' || prevU.cls === 'U')) { units.push({ en: /^idos/.test(w) ? 'elderly' : 'young', cls: 'A' }); i++; continue; }
+      if (w === 'subindo' && prevU && STEAM_N.test(prevU.en)) { units.push({ en: 'rising', cls: 'W' }); i++; continue; }
       const r = lookupWord(w);
       if (r) units.push(r);
       else {
         units.push({ en: tk, cls: 'U' });
-        if (/^[a-z]{4,}$/.test(w) && !/^[A-Z]/.test(tk)) unknown++;
+        if (/^[a-z]{3,}$/.test(w) && !/^[A-Z]/.test(tk)) unknown++;
       }
       i++;
     }
@@ -1011,7 +1342,7 @@
     const ord = [];
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
-      if (u.cls === 'N') {
+      if (u.cls === 'N' || (u.cls === 'U' && /^[a-z\u00e0-\u00ff]{4,}$/.test(u.en) && units[i + 1] && units[i + 1].cls === 'A')) {
         let j = i + 1;
         const adjs = [];
         for (;;) {
@@ -1034,6 +1365,10 @@
       const an = /^(?:hour|honest|heir)/.test(lw) || (/^[aeiou]/.test(lw) && !/^(?:uni|use|usu|eur|one|uti)/.test(lw));
       return (an ? 'an ' : 'a ') + w;
     }).replace(/\u0002/g, 'a').replace(/\s{2,}/g, ' ').trim();
+    // «on a table wooden» → «on a wooden table»
+    out = out.replace(/\byoung person (painter|baker|cook|musician|farmer|fisherman|sculptor|poet|writer|craftsman|blacksmith|carpenter|gardener|waiter|seller|student|cyclist|tourist|traveler)\b/gi, (m, w) => 'young ' + w);
+    out = out.replace(/\b(on|in|at|under|over|beside) (a|an|the) (table|bench|chair|rock|shelf|floor|sofa|roof|wall|bed|boat|branch|board|street) ([a-z-]+)\b/gi, (m, pr, ar, nn, ad) => (ADJ_EN.has(ad.toLowerCase()) ? pr + ' ' + (ar.toLowerCase() === 'a' && /^[aeiou]/i.test(ad) ? 'an' : ar) + ' ' + ad + ' ' + nn : m));
+    out = out.replace(/\bin (a|an|the) ((?:[a-z-]+ )?(?:table|bench|chair|rock|shelf|floor|roof|branch|sofa))\b/gi, (m, ar, rest) => 'on ' + ar + ' ' + rest);
     return { text: out, unknown };
   }
 
@@ -1060,11 +1395,21 @@
         }
       }
       const ctx = detectContext(raw, core);
+      // texto entre aspas na ideia (cartaz «Feira de Livros») vira texto exato da mídia
+      if (!pre) {
+        const qs = quoteSpans(core).map((x) => x.text);
+        ctx.quoted = qs.join(EN ? '" and "' : '" e "');
+        ctx.nQuoted = qs.length;
+      }
       // paleta monocromática: pela ficha (sem cores específicas) ou pelo texto
       if (!(P.customColors || '').trim() && P.palette === 'pb') ctx.mono = true;
       if ((P.customColors || '').trim()) ctx.mono = false;
       const f = fold(withHints(raw));
-      const { st, inferred } = resolveStyle(P, f, ctx);
+      let { st, inferred } = resolveStyle(P, f, ctx);
+      // layout, luz e clima de peça gráfica só valem quando o estilo não é de foto real
+      ctx.design = !!(ctx.peca && ctx.main === 'peca' && !st.real);
+      ctx.semTexto = !!(((ctx.neg && ctx.neg.texto) || /\b(?:no|without)\s+(?:any\s+)?(?:text|words|letters|lettering|captions?)\b/.test(fold(core || ''))) && !ctx.quoted && !(P.overlayText || '').trim());
+      if (ctx.design && ctx.semTexto && st.id === 'design-grafico') st = styleIndex['design-grafico-st'];
       const avoid = avoidList(P, ctx);
       avoid.notices.forEach((n) => notices.push(n));
       const lightProbe = lightPhrase(ctx, P, 0);
@@ -1094,7 +1439,7 @@
         variations,
         negative: avoid.terms.join(', '),
         notices,
-        style: { id: st.id, label: st.label, inferred },
+        style: { id: st.id.replace(/-st$/, ''), label: st.label, inferred },
         core,
         params: P
       };

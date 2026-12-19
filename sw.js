@@ -1,5 +1,5 @@
 /* Estúdio de Prompts — Service Worker offline-first (caminhos relativos). */
-const CACHE_NAME = 'estudio-prompts-v5';
+const CACHE_NAME = 'estudio-prompts-v6';
 const ASSETS = [
   './',
   './index.html',
